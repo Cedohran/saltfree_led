@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.0.0.1</Version>
+    <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
+    <Author>Cedo Rhan</Author>
+    <Name>SaltfreeLED</Name>
+    <Punchline>Lights up our cool regulator!</Punchline>
+    <Description>This is a plugin for my static (The Saltfree Sandfoxes)</Description>
+    <RepoUrl>https://github.com/Cedohran/saltfree_led</RepoUrl>
+    <Tags>plugin;led;</Tags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="11.0.1" />
+  </ItemGroup>
+
+</Project>
