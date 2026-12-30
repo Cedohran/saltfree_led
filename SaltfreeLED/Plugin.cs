@@ -13,6 +13,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private readonly HealthWatcher healthWatcher;
+    public static string port_name = "com35";
 
     public Plugin()
     {
@@ -21,10 +22,10 @@ public sealed class Plugin : IDalamudPlugin
         // {
         //     Log.Information($"Ports: [{string.Join(", ", SerialPort.GetPortNames())}]");
 
-        //     using var test = new SerialPort("com10", 115200) { DtrEnable = true, WriteTimeout = 500 };
+        //     using var test = new SerialPort(Plugin.port_name, 115200) { DtrEnable = true, WriteTimeout = 500 };
         //     test.Open();
-        //     test.WriteLine("42\n");
-        //     Log.Information("Write to com10 worked");
+        //     test.WriteLine("42");
+        //     Log.Information("Write to Plugin.port_name worked");
         // }
         // catch (Exception e)
         // {
@@ -43,7 +44,7 @@ internal sealed class HealthWatcher : IDisposable
 {
     private uint lastHealth;
     private uint healthPercentage;
-    private readonly SerialPort port = new("com10", 115200) { DtrEnable = true, WriteTimeout = 100 };
+    private readonly SerialPort port = new(Plugin.port_name, 115200) { DtrEnable = true, WriteTimeout = 100 };
 
 
     public HealthWatcher()
@@ -55,6 +56,7 @@ internal sealed class HealthWatcher : IDisposable
     public void Dispose()
     {
         Plugin.Framework.Update -= OnFrameworkTick;
+        port.Dispose();
     }
 
     private void OnFrameworkTick(IFramework framework)
@@ -65,7 +67,7 @@ internal sealed class HealthWatcher : IDisposable
 
         lastHealth = player.CurrentHp;
         healthPercentage = (uint)( (player.CurrentHp*100.0) / player.MaxHp );
-        port.WriteLine(healthPercentage.ToString() + "\n");
+        port.WriteLine(healthPercentage.ToString());
         Plugin.Log.Information($"Current HP: {lastHealth}/{player.MaxHp} {healthPercentage}%");
     }
 }
