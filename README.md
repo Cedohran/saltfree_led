@@ -7,5 +7,5 @@ LED Ring: Adafruit Neopixel 16
 ### Template
 I used the [SamplePlugin](https://github.com/goatcorp/SamplePlugin) Template to create this repository.
 
-### AI Disclaimer:
-I used Claude to help me find the Entrypoint I needed and insert the HealthWatcher from the official Docs.
+### AI Disclaimer
+I used Claude to help me create a basic example.
