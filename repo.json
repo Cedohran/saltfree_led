@@ -1,0 +1,15 @@
+[
+  {
+    "Author": "Cedo Rhan",
+    "Name": "SaltfreeLED",
+    "InternalName": "SaltfreeLED",
+    "Punchline": "Lights up our cool regulator!",
+    "Description": "This is a plugin for my static (The Saltfree Sandfoxes)",
+    "AssemblyVersion": "0.0.0.1",
+    "ApplicableVersion": "any",
+    "DalamudApiLevel": 15,
+    "RepoUrl": "https://github.com/Cedohran/saltfree_led",
+    "DownloadLinkInstall": "https://github.com/Cedohran/saltfree_led/releases/download/v0.0.0.1/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/Cedohran/saltfree_led/releases/download/v0.0.0.1/latest.zip"
+  }
+]

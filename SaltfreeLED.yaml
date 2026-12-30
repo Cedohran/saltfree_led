@@ -1,6 +1,0 @@
-name: Saltfree LED
-author: Cedo Rhan
-punchline: Lights up our cool regulator!
-description: |- # long description, shown when your plugin is clicked on
-  This is a plugin for my static (The Saltfree Sandfoxes)
-repo_url: https://github.com/Cedohran/saltfree_led # where can users find your plugin's source code?
