@@ -1,62 +1,100 @@
 ﻿using System;
+using System.IO.Ports;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Configuration;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using System.IO.Ports;
+using Microsoft.VisualBasic;
 
 namespace SaltfreeLED;
 
+public sealed class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; }
+    public string Port { get; set; } = "COM5";
+}
+
 public sealed class Plugin : IDalamudPlugin
 {
+    [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private readonly HealthWatcher healthWatcher;
-    public static string port_name = "com35";
+    private readonly Configuration config;
+    private readonly HealthWatcher watcher = new();
+    private string port;
+    private bool showConfig;
 
     public Plugin()
     {
-        Log.Information("hello World");
-        // try
-        // {
-        //     Log.Information($"Ports: [{string.Join(", ", SerialPort.GetPortNames())}]");
+        config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        port = config.Port;
+        watcher.Open(port);
 
-        //     using var test = new SerialPort(Plugin.port_name, 115200) { DtrEnable = true, WriteTimeout = 500 };
-        //     test.Open();
-        //     test.WriteLine("42");
-        //     Log.Information("Write to Plugin.port_name worked");
-        // }
-        // catch (Exception e)
-        // {
-        //     Log.Error(e, "Serial test failed");
-        // }
-        healthWatcher = new HealthWatcher();
+        PluginInterface.UiBuilder.Draw += DrawConfig;
+        PluginInterface.UiBuilder.OpenConfigUi += OpenConfig;
     }
 
     public void Dispose()
     {
-        healthWatcher.Dispose();
+        PluginInterface.UiBuilder.Draw -= DrawConfig;
+        PluginInterface.UiBuilder.OpenConfigUi -= OpenConfig;
+        watcher.Dispose();
+    }
+
+    private void OpenConfig() => showConfig = true;
+
+    private void DrawConfig()
+    {
+        if (!showConfig) return;
+
+        if (ImGui.Begin("SaltfreeLED", ref showConfig, ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.InputText("Port", ref port, 32);
+            if (ImGui.Button("Save"))
+            {
+                config.Port = port;
+                PluginInterface.SavePluginConfig(config);
+                watcher.Open(port);
+            }
+        }
+        ImGui.End();
     }
 }
 
 internal sealed class HealthWatcher : IDisposable
 {
-    private uint lastHealth;
-    private uint healthPercentage;
-    private readonly SerialPort port = new(Plugin.port_name, 115200) { DtrEnable = true, WriteTimeout = 100 };
+    private uint lastHealth = 0;
+    private uint currentHealthPercentage;
+    private uint lastHealthPercentage = 0;
+    private SerialPort? port;
 
 
-    public HealthWatcher()
+    public HealthWatcher() => Plugin.Framework.Update += OnFrameworkTick;
+
+    public void Open(string name)
     {
-        Plugin.Framework.Update += OnFrameworkTick;
-        port.Open();
+        try
+        {
+            port?.Dispose();
+            port = new SerialPort(name, 115200) { DtrEnable = true, WriteTimeout = 100 };
+            port.Open();
+            lastHealth = 0; // send the current value again
+            lastHealthPercentage = 0;
+            Plugin.Log.Information($"Opened {name} successfully.");
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Error(e, $"Could not open {name}");
+        }
     }
 
     public void Dispose()
     {
         Plugin.Framework.Update -= OnFrameworkTick;
-        port.Dispose();
+        port?.Dispose();
     }
 
     private void OnFrameworkTick(IFramework framework)
@@ -66,8 +104,18 @@ internal sealed class HealthWatcher : IDisposable
             return;
 
         lastHealth = player.CurrentHp;
-        healthPercentage = (uint)( (player.CurrentHp*100.0) / player.MaxHp );
-        port.WriteLine(healthPercentage.ToString());
-        Plugin.Log.Information($"Current HP: {lastHealth}/{player.MaxHp} {healthPercentage}%");
+        currentHealthPercentage = (uint) (player.CurrentHp*100.0) / player.MaxHp ;
+        // no spam policy
+        if ( (currentHealthPercentage - lastHealthPercentage) < 4 ) return;
+        lastHealthPercentage = currentHealthPercentage;
+        try 
+        {
+            port?.WriteLine(currentHealthPercentage.ToString());
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Error(e, "Serial write failed");
+        }
+        // Plugin.Log.Information($"Current HP: {lastHealth}/{player.MaxHp} {healthPercentage}%");
     }
 }
