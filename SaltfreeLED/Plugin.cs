@@ -5,7 +5,6 @@ using Dalamud.Configuration;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using Microsoft.VisualBasic;
 
 namespace SaltfreeLED;
 
@@ -25,6 +24,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Configuration config;
     private readonly HealthWatcher watcher = new();
     private string port;
+    private string[] ports = [];
+    private string infoText = "";
     private bool showConfig;
 
     public Plugin()
@@ -32,7 +33,15 @@ public sealed class Plugin : IDalamudPlugin
         config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         port = config.Port;
         watcher.Open(port);
-
+        try
+        {
+            ports = SerialPort.GetPortNames();
+            Log.Information($"Found serial ports: [{string.Join(", ", SerialPort.GetPortNames())}]");
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "no ports found");
+        }
         PluginInterface.UiBuilder.Draw += DrawConfig;
         PluginInterface.UiBuilder.OpenConfigUi += OpenConfig;
     }
@@ -44,7 +53,11 @@ public sealed class Plugin : IDalamudPlugin
         watcher.Dispose();
     }
 
-    private void OpenConfig() => showConfig = true;
+    private void OpenConfig() 
+    { 
+        showConfig = true; 
+        infoText = "";
+    }
 
     private void DrawConfig()
     {
@@ -52,13 +65,44 @@ public sealed class Plugin : IDalamudPlugin
 
         if (ImGui.Begin("SaltfreeLED", ref showConfig, ImGuiWindowFlags.AlwaysAutoResize))
         {
-            ImGui.InputText("Port", ref port, 32);
-            if (ImGui.Button("Save"))
+            if (ImGui.BeginCombo("Port", port))
+            {
+                foreach (var p in ports)
+                {
+                    if (ImGui.Selectable(p, p == port))
+                        port = p;
+                }
+                ImGui.EndCombo();
+            }
+            //ImGui.InputText("Port", ref port, 32);
+            if (ImGui.Button("Save and apply"))
             {
                 config.Port = port;
                 PluginInterface.SavePluginConfig(config);
-                watcher.Open(port);
+                if (watcher.Open(port))
+                {
+                    infoText = $"Connected to port {port}";
+                } 
+                else
+                {
+                    infoText = $"Could not connect to port {port}";
+                }
             }
+            if (ImGui.Button("Reload"))
+            {
+                try
+                {
+                    ports = SerialPort.GetPortNames();
+                    Log.Information($"Found serial ports: [{string.Join(", ", SerialPort.GetPortNames())}]");
+                    infoText = "Serial ports reloaded";
+                }
+                catch (Exception e)
+                {
+                    Log.Error(e, "no ports found");
+                    infoText = "no ports found";
+                }
+            }
+            ImGui.Text(infoText);
         }
         ImGui.End();
     }
@@ -74,20 +118,22 @@ internal sealed class HealthWatcher : IDisposable
 
     public HealthWatcher() => Plugin.Framework.Update += OnFrameworkTick;
 
-    public void Open(string name)
+    public bool Open(string portName)
     {
         try
         {
             port?.Dispose();
-            port = new SerialPort(name, 115200) { DtrEnable = true, WriteTimeout = 100 };
+            port = new SerialPort(portName, 115200) { DtrEnable = true, WriteTimeout = 100 };
             port.Open();
             lastHealth = 0; // send the current value again
             lastHealthPercentage = 0;
-            Plugin.Log.Information($"Opened {name} successfully.");
+            Plugin.Log.Information($"Opened {portName} successfully.");
+            return true;
         }
         catch (Exception e)
         {
-            Plugin.Log.Error(e, $"Could not open {name}");
+            Plugin.Log.Error(e, $"Could not open {portName}");
+            return false;
         }
     }
 
